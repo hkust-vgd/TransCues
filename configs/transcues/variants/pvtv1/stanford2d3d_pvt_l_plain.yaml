@@ -1,0 +1,39 @@
+# Ours-L on Stanford2D3D with the plain PVT_FPT (Trans4Trans) network trained with cross-entropy only.
+# Paper target: 53.75 mIoU (supp. Table 9). The paper's GFLOPs for Ours-T/S/M/L equal those of this network, which
+# has no BFE or RFE; compare with configs/transcues/stanford2d3d_pvt_l.yaml (TransCues decoder).
+# Settings of supp. Sec. 2.2: AdamW, lr 1e-4, eps 1e-8, wd 1e-4, batch 8 on one GPU, the best
+# validation epoch is tested once. BATCH_SIZE is per GPU; tools/train.py stops unless BATCH_SIZE x GPUs
+# equals TOTAL_BATCH_SIZE (set both to change the batch). Decoder lr is 10x (SOLVER.DECODER_LR_FACTOR,
+# codebase default, not stated in the paper).
+# Stanford2D3D fold 1: trained on areas 1, 2, 3, 4, 6 and tested on area 5 (the 'val' split). It has no
+# separate validation split, so the best epoch is selected on area 5; set DATASET.HOLDOUT_VAL (e.g. 0.05) to
+# select on held-out training images instead.
+DATASET:
+    NAME: "stanford2d3d"
+    MEAN: [0.485, 0.456, 0.406]
+    STD: [0.229, 0.224, 0.225]
+    WORKERS: 8
+TRAIN:
+    EPOCHS: 10
+    BATCH_SIZE: 8
+    TOTAL_BATCH_SIZE: 8
+    CROP_SIZE: (512, 512)
+    BASE_SIZE: 512
+    BACKBONE_PRETRAINED_PATH: "pretrained/pvt_large.pth"
+    MODEL_SAVE_DIR: 'workdirs/transcues/variants/pvtv1/stanford2d3d_pvt_l_plain'
+    AMP: False
+TEST:
+    BATCH_SIZE: 1
+    CROP_SIZE: (512, 512)
+    TEST_MODEL_PATH: "workdirs/transcues/variants/pvtv1/stanford2d3d_pvt_l_plain/best_model.pth"
+
+SOLVER:
+    OPTIMIZER: "adamw"
+    LR: 0.0001
+MODEL:
+    MODEL_NAME: "PVT_FPT"
+    BACKBONE: "pvt_large"
+    EMB_CHANNELS: 64
+
+AUG:
+    CROP: False

@@ -1,0 +1,53 @@
+# TransCues-B3 on ADE20K with the full training and test recipe of PVTv2-Seg (github.com/whai362/PVTv2-Seg,
+# configs/sem_fpn/PVTv2/fpn_pvtv2_b3_ade20k_40k.py + configs/_base_/datasets/ade20k.py, MMSegmentation v0.13),
+# the code behind the "Semantic FPN, PVTv2-B3, 47.3" row that supp. Table 11 compares Ours-B3 (47.5) with.
+# Differences from ade20k_b3.yaml, all from that recipe:
+#   - total batch 32 (8 GPUs x 4 there; here 8 x TRAIN.ACCUM_STEPS 4), lr 2e-4, 40k iterations: 64 epochs of
+#     the 20,210 training images are 64 x 631 = 40,384 iterations (the same images seen as 80k x 16);
+#   - one learning rate for the whole model (SOLVER.DECODER_LR_FACTOR 1; this codebase's default is 10);
+#   - PhotoMetricDistortion after the crop (AUG.PHOTOMETRIC) and RandomCrop(cat_max_ratio=0.75)
+#     (AUG.CAT_MAX_RATIO);
+#   - test: AlignResize, the (2048, 512) keep-ratio resize stretched up to multiples of 32 (TEST.SIZE_DIVISOR).
+# Unchanged: AdamW, weight decay 1e-4, poly decay (power 0.9, no warm-up), drop path 0.1 in the backbone,
+# 512x512 crops of images rescaled to a short side of 256-1024 and flipped, fp32, the TransCues losses
+# (1 / 0.1 / 0.1). The single-scale validation result of the last epoch is reported: run tools/train.py
+# with --skip-val. BATCH_SIZE is per GPU and per accumulation step: BatchNorm sees 8 images (mmseg: SyncBN
+# over 32).
+DATASET:
+    NAME: "ade20k"
+    MEAN: [0.485, 0.456, 0.406]
+    STD: [0.229, 0.224, 0.225]
+    WORKERS: 8
+TRAIN:
+    EPOCHS: 64
+    BATCH_SIZE: 8
+    ACCUM_STEPS: 4
+    TOTAL_BATCH_SIZE: 32
+    CROP_SIZE: (512, 512)
+    BASE_SIZE: 512
+    BACKBONE_PRETRAINED_PATH: "pretrained/pvt_v2_b3.pth"
+    MODEL_SAVE_DIR: 'workdirs/transcues/variants/ade20k_b3_mmseg'
+    AMP: False
+    TEST_LOG_EPOCHS: 8
+TEST:
+    BATCH_SIZE: 1
+    IMG_SCALE: (2048, 512)
+    SIZE_DIVISOR: 32
+    TEST_MODEL_PATH: "workdirs/transcues/variants/ade20k_b3_mmseg/64.pth"
+
+SOLVER:
+    OPTIMIZER: "adamw"
+    LR: 0.0002
+    DECODER_LR_FACTOR: 1.0
+    ALPHA: 1.0
+    BETA: 0.1
+    GAMMA: 0.1
+MODEL:
+    MODEL_NAME: "PVTV2_MIT_FPT"
+    BACKBONE: "mit_b3"
+    EMB_CHANNELS: 256
+
+AUG:
+    CROP: True
+    PHOTOMETRIC: True
+    CAT_MAX_RATIO: 0.75

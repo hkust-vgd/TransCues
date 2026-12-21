@@ -1,0 +1,40 @@
+# Table 7 row 'BFE -> RFE in Encoder' for B1 on Trans10K-v2. Paper target: 74.12 mIoU (TransCues, i.e. BFE -> RFE in
+# the decoder: 77.05). Placement: both modules on the 512-channel stage-4 features, BFE first.
+# Settings of supp. Sec. 2.2: AdamW, lr 1e-4, eps 1e-8, wd 1e-4, batch 8 on one GPU, the best
+# validation epoch is tested once. BATCH_SIZE is per GPU; tools/train.py stops unless BATCH_SIZE x GPUs
+# equals TOTAL_BATCH_SIZE (set both to change the batch). Decoder lr is 10x (SOLVER.DECODER_LR_FACTOR,
+# codebase default, not stated in the paper).
+DATASET:
+    NAME: "transparent11"
+    MEAN: [0.485, 0.456, 0.406]
+    STD: [0.229, 0.224, 0.225]
+    WORKERS: 8
+TRAIN:
+    EPOCHS: 300
+    BATCH_SIZE: 8
+    TOTAL_BATCH_SIZE: 8
+    CROP_SIZE: (512, 512)
+    BASE_SIZE: 512
+    BACKBONE_PRETRAINED_PATH: "pretrained/pvt_v2_b1.pth"
+    MODEL_SAVE_DIR: 'workdirs/transcues/ablation/trans10kv2_b1_placement_encoder_bfe_rfe'
+    AMP: False
+TEST:
+    BATCH_SIZE: 1
+    CROP_SIZE: (512, 512)
+    TEST_MODEL_PATH: "workdirs/transcues/ablation/trans10kv2_b1_placement_encoder_bfe_rfe/best_model.pth"
+
+SOLVER:
+    OPTIMIZER: "adamw"
+    LR: 0.0001
+    ALPHA: 1.0
+    BETA: 0.1
+    GAMMA: 0.1
+MODEL:
+    MODEL_NAME: "PVTV2_MIT_FPT"
+    BACKBONE: "mit_b1"
+    EMB_CHANNELS: 64
+    TRANSCUES:
+        PLACEMENT: 'encoder_bfe_rfe'
+
+AUG:
+    CROP: False

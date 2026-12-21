@@ -1,0 +1,47 @@
+# TransCues-B3 on ADE20K. Paper target: 47.5 mIoU (supp. Table 11; 68.3 GFLOPs at 512x512, 51.2M parameters).
+# Protocol of the Semantic FPN (PVTv2-B3) row it is compared with (47.3 mIoU): 512x512 crops of images
+# rescaled to a short side of 256-1024 (BASE_SIZE 512, x0.5-2.0) and flipped, total batch 16, 80k iterations
+# (64 epochs of the 20,210 training images), AdamW lr 1e-4 with poly decay; the decoder lr is 10x, this
+# codebase's default for every dataset, not part of that protocol. Test: short side
+# 512 (TEST.IMG_SCALE, as mmseg's (2048, 512)), scored at full resolution on the 2,000 validation images.
+# The paper gives no schedule for these datasets. The single-scale result on the validation split is
+# reported, with the model of the last epoch: run tools/train.py with --skip-val (otherwise the best epoch
+# is selected on the validation split, which is also the test split). BATCH_SIZE is per GPU. The reflection
+# pseudo-GT classes are our choice (segmentron/solver/loss.py, _DEFAULT_REFLECTIVE_CLASSES).
+# ADE20K: windowpane, door, mirror and glass. Batch 8 per GPU on 2 GPUs. On one GPU set TRAIN.ACCUM_STEPS 2
+# (batch 16 as two accumulated batches of 8; batch 16 itself needs more than 44 GiB in fp32), or
+# TRAIN.BATCH_SIZE 8 TRAIN.TOTAL_BATCH_SIZE 8 (the same 64 epochs in twice the iterations). The boundary loss over 150 classes runs in chunks of classes (loss.py, _BOUNDARY_CHUNK).
+# Measured fp32 training memory on an RTX 4060: 3.2 GiB at batch 1 and 5.8 GiB at batch 2, so about
+# 21 GiB at batch 8 (unchunked: 4.7 GiB at batch 1, out of memory on 8 GiB at batch 2).
+DATASET:
+    NAME: "ade20k"
+    MEAN: [0.485, 0.456, 0.406]
+    STD: [0.229, 0.224, 0.225]
+    WORKERS: 8
+TRAIN:
+    EPOCHS: 64
+    BATCH_SIZE: 8
+    TOTAL_BATCH_SIZE: 16
+    CROP_SIZE: (512, 512)
+    BASE_SIZE: 512
+    BACKBONE_PRETRAINED_PATH: "pretrained/pvt_v2_b3.pth"
+    MODEL_SAVE_DIR: 'workdirs/transcues/ade20k_b3'
+    AMP: False
+TEST:
+    BATCH_SIZE: 1
+    IMG_SCALE: (2048, 512)
+    TEST_MODEL_PATH: "workdirs/transcues/ade20k_b3/64.pth"
+
+SOLVER:
+    OPTIMIZER: "adamw"
+    LR: 0.0001
+    ALPHA: 1.0
+    BETA: 0.1
+    GAMMA: 0.1
+MODEL:
+    MODEL_NAME: "PVTV2_MIT_FPT"
+    BACKBONE: "mit_b3"
+    EMB_CHANNELS: 256
+
+AUG:
+    CROP: True

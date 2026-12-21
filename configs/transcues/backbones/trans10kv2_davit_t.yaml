@@ -1,0 +1,41 @@
+# TransCues with a DaViT-T backbone on Trans10K-v2 (supp. Fig. 5). Paper target, read off the figure:
+# about 77 IoU at about 30 MParams.
+# The variant and EMB_CHANNELS (64) are guesses; the paper does not give them.
+# Settings of supp. Sec. 2.2: AdamW, lr 1e-4, eps 1e-8, wd 1e-4, batch 8 on one GPU, the best
+# validation epoch is tested once. BATCH_SIZE is per GPU; tools/train.py stops unless BATCH_SIZE x GPUs
+# equals TOTAL_BATCH_SIZE (set both to change the batch). Decoder lr is 10x (SOLVER.DECODER_LR_FACTOR,
+# codebase default, not stated in the paper).
+# ImageNet-1K checkpoint: the official one (key names as in the official code) or timm's
+# (davit_tiny.msft_in1k, pytorch_model.bin or model.safetensors), which is converted on loading.
+DATASET:
+    NAME: "transparent11"
+    MEAN: [0.485, 0.456, 0.406]
+    STD: [0.229, 0.224, 0.225]
+    WORKERS: 8
+TRAIN:
+    EPOCHS: 300
+    BATCH_SIZE: 8
+    TOTAL_BATCH_SIZE: 8
+    CROP_SIZE: (512, 512)
+    BASE_SIZE: 512
+    BACKBONE_PRETRAINED_PATH: "pretrained/davit_tiny.pth.tar"
+    MODEL_SAVE_DIR: 'workdirs/transcues/backbones/trans10kv2_davit_t'
+    AMP: False
+TEST:
+    BATCH_SIZE: 1
+    CROP_SIZE: (512, 512)
+    TEST_MODEL_PATH: "workdirs/transcues/backbones/trans10kv2_davit_t/best_model.pth"
+
+SOLVER:
+    OPTIMIZER: "adamw"
+    LR: 0.0001
+    ALPHA: 1.0
+    BETA: 0.1
+    GAMMA: 0.1
+MODEL:
+    MODEL_NAME: "PVTV2_MIT_FPT"
+    BACKBONE: "davit_tiny"
+    EMB_CHANNELS: 64
+
+AUG:
+    CROP: False

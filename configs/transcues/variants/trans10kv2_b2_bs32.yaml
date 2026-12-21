@@ -1,0 +1,42 @@
+# Scenario 'bs32' for B2 on Trans10K-v2 (paper target 79.29 mIoU, supp. Table 6): lr 5e-5 and a total batch
+# of 32 in mixed precision (TRAIN.AMP: torch.cuda.amp fp16); the supplement uses lr 1e-4 and batch 8.
+# 300 epochs, plain resize (AUG.CROP False), PVTv2-B2 weights. The batch of 32 runs on one GPU as
+# 2 accumulated batches of 16 (TRAIN.ACCUM_STEPS; BatchNorm sees 16 images, not 32). If batch 16 does not
+# fit, use TRAIN.BATCH_SIZE 8 TRAIN.ACCUM_STEPS 4.
+# The loss weights stay those of the paper's Eq. 8 [1.0, 0.1, 0.1].
+# TEST_LOG_EPOCHS 5 tests every 5 epochs ([TEST-LOG] lines) and keeps the best test epoch as
+# best_test_model.pth; best_model.pth is selected on validation and tested once ([TEST END]).
+DATASET:
+    NAME: "transparent11"
+    MEAN: [0.485, 0.456, 0.406]
+    STD: [0.229, 0.224, 0.225]
+    WORKERS: 8
+TRAIN:
+    EPOCHS: 300
+    BATCH_SIZE: 16
+    ACCUM_STEPS: 2
+    TOTAL_BATCH_SIZE: 32
+    CROP_SIZE: (512, 512)
+    BASE_SIZE: 512
+    BACKBONE_PRETRAINED_PATH: "pretrained/pvt_v2_b2.pth"
+    MODEL_SAVE_DIR: 'workdirs/transcues/variants/trans10kv2_b2_bs32'
+    AMP: True
+    TEST_LOG_EPOCHS: 5
+TEST:
+    BATCH_SIZE: 1
+    CROP_SIZE: (512, 512)
+    TEST_MODEL_PATH: "workdirs/transcues/variants/trans10kv2_b2_bs32/best_model.pth"
+
+SOLVER:
+    OPTIMIZER: "adamw"
+    LR: 0.00005
+    ALPHA: 1.0
+    BETA: 0.1
+    GAMMA: 0.1
+MODEL:
+    MODEL_NAME: "PVTV2_MIT_FPT"
+    BACKBONE: "mit_b2"
+    EMB_CHANNELS: 128
+
+AUG:
+    CROP: False

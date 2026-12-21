@@ -1,0 +1,47 @@
+# Scenario '200ep' for B5 on GSD-S (paper target IoU 75.2, F_beta^w 0.859, MAE 0.046, BER 9.04, supp.
+# Table 5): 200 epochs instead of 300.
+# Settings of supp. Sec. 2.2: AdamW, lr 1e-4, eps 1e-8, wd 1e-4, batch 8 on one GPU, the best
+# validation epoch is tested once. BATCH_SIZE is per GPU; tools/train.py stops unless BATCH_SIZE x GPUs
+# equals TOTAL_BATCH_SIZE (set both to change the batch). Decoder lr is 10x (SOLVER.DECODER_LR_FACTOR,
+# codebase default, not stated in the paper).
+# GSD-S has no validation split: the best epoch is selected on the test split; set DATASET.HOLDOUT_VAL
+# (e.g. 0.05) to select on held-out training images instead. tools/train.py and tools/eval.py report IoU,
+# F_beta^w, MAE and BER (supp. Sec. 2.3), plus the MAE of tools/eval_gsds.py.
+# B4/B5 use the stage-2-depth-4 backbone, whose model size matches the paper's tables exactly (see
+# pvtv2_mix_transformer.py); variants/*_std_depth.yaml use the standard PVTv2 depth.
+# Batch 4: batch 8 needs about 24 GiB in fp32 (measured: 4.3 GiB at batch 1, out of memory at 2 on 8 GiB),
+# more than an RTX 3090 has; the supplement suggests batch 4 for smaller GPUs.
+# TRAIN.AMP True TRAIN.BATCH_SIZE 8 TRAIN.TOTAL_BATCH_SIZE 8 trains with batch 8 in mixed
+# precision, as variants/trans10kv2_b5_batch8_amp.yaml does.
+DATASET:
+    NAME: "gsds"
+    MEAN: [0.485, 0.456, 0.406]
+    STD: [0.229, 0.224, 0.225]
+    WORKERS: 8
+TRAIN:
+    EPOCHS: 200
+    BATCH_SIZE: 4
+    TOTAL_BATCH_SIZE: 4
+    CROP_SIZE: (512, 512)
+    BASE_SIZE: 512
+    BACKBONE_PRETRAINED_PATH: "pretrained/pvt_v2_b5.pth"
+    MODEL_SAVE_DIR: 'workdirs/transcues/variants/gsds_b5_200ep'
+    AMP: False
+TEST:
+    BATCH_SIZE: 1
+    CROP_SIZE: (512, 512)
+    TEST_MODEL_PATH: "workdirs/transcues/variants/gsds_b5_200ep/best_model.pth"
+
+SOLVER:
+    OPTIMIZER: "adamw"
+    LR: 0.0001
+    ALPHA: 1.0
+    BETA: 0.1
+    GAMMA: 0.1
+MODEL:
+    MODEL_NAME: "PVTV2_MIT_FPT"
+    BACKBONE: "mit_b5_paper"
+    EMB_CHANNELS: 512
+
+AUG:
+    CROP: False

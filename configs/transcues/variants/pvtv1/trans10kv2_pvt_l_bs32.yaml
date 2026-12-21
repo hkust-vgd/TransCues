@@ -1,0 +1,37 @@
+# Ours-L on Trans10K-v2 with the plain PVT_FPT (Trans4Trans) network trained with cross-entropy only,
+# with lr 5e-5 and a total batch of 32 (the supplement uses lr 1e-4 and batch 8). Paper target: 77.35 mIoU
+# (supp. Table 6). Only lr and the total batch differ from trans10kv2_pvt_l_plain.yaml.
+# The total batch 32 runs on one GPU as 4 accumulated batches of 8 (TRAIN.ACCUM_STEPS; BatchNorm sees 8
+# images, not 32) in fp32. The model is selected on validation and tested once ([TEST END]);
+# TEST_LOG_EPOCHS 5 also logs the test-split scores every 5 epochs ([TEST-LOG]), never used for selection.
+DATASET:
+    NAME: "transparent11"
+    MEAN: [0.485, 0.456, 0.406]
+    STD: [0.229, 0.224, 0.225]
+    WORKERS: 8
+TRAIN:
+    EPOCHS: 300
+    BATCH_SIZE: 8
+    ACCUM_STEPS: 4
+    TOTAL_BATCH_SIZE: 32
+    CROP_SIZE: (512, 512)
+    BASE_SIZE: 512
+    BACKBONE_PRETRAINED_PATH: "pretrained/pvt_large.pth"
+    MODEL_SAVE_DIR: 'workdirs/transcues/variants/pvtv1/trans10kv2_pvt_l_bs32'
+    AMP: False
+    TEST_LOG_EPOCHS: 5
+TEST:
+    BATCH_SIZE: 1
+    CROP_SIZE: (512, 512)
+    TEST_MODEL_PATH: "workdirs/transcues/variants/pvtv1/trans10kv2_pvt_l_bs32/best_model.pth"
+
+SOLVER:
+    OPTIMIZER: "adamw"
+    LR: 0.00005
+MODEL:
+    MODEL_NAME: "PVT_FPT"
+    BACKBONE: "pvt_large"
+    EMB_CHANNELS: 64
+
+AUG:
+    CROP: False

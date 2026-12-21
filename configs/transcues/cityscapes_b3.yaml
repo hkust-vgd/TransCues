@@ -1,0 +1,45 @@
+# TransCues-B3 on Cityscapes. Paper target: 81.9 mIoU (supp. Table 11; 68.3 GFLOPs at 512x512, 51.2M
+# parameters). Protocol of SegFormer, whose B3 model (a PVTv2-like encoder of the same size) reaches 81.7
+# with it: 1024x1024 crops of the 2048x1024 images rescaled to a short side of 512-2048 (BASE_SIZE 1024,
+# x0.5-2.0) and flipped, total batch 8, 160k iterations (430 epochs of the 2,975 fine training images),
+# AdamW lr 1e-4 (as for the other datasets; SegFormer uses 6e-5) with poly decay. Test: full-resolution
+# validation images (500) with a 1024x1024 sliding window, stride 768 (TEST.SLIDE_CROP / SLIDE_STRIDE).
+# The paper gives no schedule for these datasets. The single-scale result on the validation split is
+# reported, with the model of the last epoch: run tools/train.py with --skip-val (otherwise the best epoch
+# is selected on the validation split, which is also the test split). BATCH_SIZE is per GPU. The reflection
+# pseudo-GT classes are our choice (segmentron/solver/loss.py, _DEFAULT_REFLECTIVE_CLASSES).
+# Cityscapes has no glass class: car, truck, bus and train are used; SOLVER.GAMMA 0 drops the reflection
+# loss instead. Batch 2 per GPU on 4 GPUs (about 10 GiB per image at 1024x1024 in fp32).
+DATASET:
+    NAME: "cityscapes"
+    MEAN: [0.485, 0.456, 0.406]
+    STD: [0.229, 0.224, 0.225]
+    WORKERS: 8
+TRAIN:
+    EPOCHS: 430
+    BATCH_SIZE: 2
+    TOTAL_BATCH_SIZE: 8
+    CROP_SIZE: (1024, 1024)
+    BASE_SIZE: 1024
+    BACKBONE_PRETRAINED_PATH: "pretrained/pvt_v2_b3.pth"
+    MODEL_SAVE_DIR: 'workdirs/transcues/cityscapes_b3'
+    AMP: False
+TEST:
+    BATCH_SIZE: 1
+    SLIDE_CROP: (1024, 1024)
+    SLIDE_STRIDE: (768, 768)
+    TEST_MODEL_PATH: "workdirs/transcues/cityscapes_b3/430.pth"
+
+SOLVER:
+    OPTIMIZER: "adamw"
+    LR: 0.0001
+    ALPHA: 1.0
+    BETA: 0.1
+    GAMMA: 0.1
+MODEL:
+    MODEL_NAME: "PVTV2_MIT_FPT"
+    BACKBONE: "mit_b3"
+    EMB_CHANNELS: 256
+
+AUG:
+    CROP: True

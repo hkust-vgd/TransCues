@@ -1,0 +1,10 @@
+datasets/
+*.o
+*.pyc
+*.so
+*.egg-info/
+*.egg
+build/
+__pycache__/
+pretrained/
+workdirs/

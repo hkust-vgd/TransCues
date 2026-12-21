@@ -1,0 +1,41 @@
+# Ours-M on Trans10K-v2 with the plain PVT_FPT (Trans4Trans) network trained with cross-entropy and the boundary loss
+# (no reflection loss, as the network has no RFE).
+# Paper target: 76.06 mIoU (supp. Table 6). The paper's GFLOPs for Ours-T/S/M/L equal those of this network, which
+# has no BFE or RFE; compare with configs/transcues/trans10kv2_pvt_m.yaml (TransCues decoder).
+# Settings of supp. Sec. 2.2: AdamW, lr 1e-4, eps 1e-8, wd 1e-4, batch 8 on one GPU, the best
+# validation epoch is tested once. BATCH_SIZE is per GPU; tools/train.py stops unless BATCH_SIZE x GPUs
+# equals TOTAL_BATCH_SIZE (set both to change the batch). Decoder lr is 10x (SOLVER.DECODER_LR_FACTOR,
+# codebase default, not stated in the paper).
+DATASET:
+    NAME: "transparent11"
+    MEAN: [0.485, 0.456, 0.406]
+    STD: [0.229, 0.224, 0.225]
+    WORKERS: 8
+TRAIN:
+    EPOCHS: 300
+    BATCH_SIZE: 8
+    TOTAL_BATCH_SIZE: 8
+    CROP_SIZE: (512, 512)
+    BASE_SIZE: 512
+    BACKBONE_PRETRAINED_PATH: "pretrained/pvt_medium.pth"
+    MODEL_SAVE_DIR: 'workdirs/transcues/variants/pvtv1/trans10kv2_pvt_m_plain_lb'
+    AMP: False
+TEST:
+    BATCH_SIZE: 1
+    CROP_SIZE: (512, 512)
+    TEST_MODEL_PATH: "workdirs/transcues/variants/pvtv1/trans10kv2_pvt_m_plain_lb/best_model.pth"
+
+SOLVER:
+    OPTIMIZER: "adamw"
+    LR: 0.0001
+    LOSS_NAME: "transcues"
+    ALPHA: 1.0
+    BETA: 0.1
+    GAMMA: 0.0
+MODEL:
+    MODEL_NAME: "PVT_FPT"
+    BACKBONE: "pvt_medium"
+    EMB_CHANNELS: 64
+
+AUG:
+    CROP: False

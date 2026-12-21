@@ -1,0 +1,39 @@
+# Scenario 'bs32' for B3 on TROSD (paper target 77.39 mIoU, Table 4; supp. Table 10: 76.90): lr 5e-5 and
+# a total batch of 32 in mixed precision (TRAIN.AMP: torch.cuda.amp fp16); the supplement uses lr 1e-4 and
+# batch 8. 300 epochs, plain resize (AUG.CROP False), PVTv2-B3 weights. The batch of 32 runs on one GPU as
+# 4 accumulated batches of 8 (TRAIN.ACCUM_STEPS; BatchNorm sees 8 images, not 32). The loss weights stay
+# those of the paper's Eq. 8 [1.0, 0.1, 0.1], as in the Trans10K-v2 *_bs32 configs.
+# TROSD has no validation split: the best epoch is selected on the test split (the last epoch is reported too).
+DATASET:
+    NAME: "trosd"
+    MEAN: [0.485, 0.456, 0.406]
+    STD: [0.229, 0.224, 0.225]
+    WORKERS: 8
+TRAIN:
+    EPOCHS: 300
+    BATCH_SIZE: 8
+    ACCUM_STEPS: 4
+    TOTAL_BATCH_SIZE: 32
+    CROP_SIZE: (512, 512)
+    BASE_SIZE: 512
+    BACKBONE_PRETRAINED_PATH: "pretrained/pvt_v2_b3.pth"
+    MODEL_SAVE_DIR: 'workdirs/transcues/variants/trosd_b3_bs32'
+    AMP: True
+TEST:
+    BATCH_SIZE: 1
+    CROP_SIZE: (512, 512)
+    TEST_MODEL_PATH: "workdirs/transcues/variants/trosd_b3_bs32/best_model.pth"
+
+SOLVER:
+    OPTIMIZER: "adamw"
+    LR: 0.00005
+    ALPHA: 1.0
+    BETA: 0.1
+    GAMMA: 0.1
+MODEL:
+    MODEL_NAME: "PVTV2_MIT_FPT"
+    BACKBONE: "mit_b3"
+    EMB_CHANNELS: 256
+
+AUG:
+    CROP: False

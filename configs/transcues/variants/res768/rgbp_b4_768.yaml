@@ -1,0 +1,45 @@
+# Scenario 'res768' for TransCues-B4 on RGB-P: 768x768 inputs (Sec. 3.1) instead of 512x512. Paper target
+# (resolution not stated): IoU 82.1 (Table 1).
+# Total batch 8 as in the supplement, 2 per GPU on 4 GPUs: one 768x768 image needs more than 7 GiB in fp32
+# (measured at batch 1, without the weights and optimizer state), so batch 8 does not fit one 24 GiB
+# GPU.
+# Settings of supp. Sec. 2.2: AdamW, lr 1e-4, eps 1e-8, wd 1e-4, batch 8 on one GPU, the best
+# validation epoch is tested once. BATCH_SIZE is per GPU; tools/train.py stops unless BATCH_SIZE x GPUs
+# equals TOTAL_BATCH_SIZE (set both to change the batch). Decoder lr is 10x (SOLVER.DECODER_LR_FACTOR,
+# codebase default, not stated in the paper).
+# RGB-P has no validation split: the best epoch is selected on the test split; set DATASET.HOLDOUT_VAL
+# (e.g. 0.05) to select on held-out training images instead. Only the RGB images are used.
+# B4/B5 use the stage-2-depth-4 backbone, whose model size matches the paper's tables exactly (see
+# pvtv2_mix_transformer.py); variants/*_std_depth.yaml use the standard PVTv2 depth.
+DATASET:
+    NAME: "rgbp"
+    MEAN: [0.485, 0.456, 0.406]
+    STD: [0.229, 0.224, 0.225]
+    WORKERS: 8
+TRAIN:
+    EPOCHS: 300
+    BATCH_SIZE: 2
+    TOTAL_BATCH_SIZE: 8
+    CROP_SIZE: (768, 768)
+    BASE_SIZE: 768
+    BACKBONE_PRETRAINED_PATH: "pretrained/pvt_v2_b4.pth"
+    MODEL_SAVE_DIR: 'workdirs/transcues/variants/res768/rgbp_b4_768'
+    AMP: False
+TEST:
+    BATCH_SIZE: 1
+    CROP_SIZE: (768, 768)
+    TEST_MODEL_PATH: "workdirs/transcues/variants/res768/rgbp_b4_768/best_model.pth"
+
+SOLVER:
+    OPTIMIZER: "adamw"
+    LR: 0.0001
+    ALPHA: 1.0
+    BETA: 0.1
+    GAMMA: 0.1
+MODEL:
+    MODEL_NAME: "PVTV2_MIT_FPT"
+    BACKBONE: "mit_b4_paper"
+    EMB_CHANNELS: 256
+
+AUG:
+    CROP: False

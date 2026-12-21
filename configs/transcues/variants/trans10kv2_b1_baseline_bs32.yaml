@@ -1,0 +1,42 @@
+# Table 6 'baseline' row for B1 on Trans10K-v2 (paper target 70.49 mIoU) with the settings of
+# trans10kv2_b1_bs32.yaml: no BFE/RFE, and the losses tied to them are dropped.
+# lr 5e-5 and a total batch of 32 on one GPU (BatchNorm sees all 32 images) in mixed precision (TRAIN.AMP:
+# torch.cuda.amp fp16), 300 epochs, plain resize (AUG.CROP False); the supplement uses lr 1e-4 and batch 8.
+# TEST_LOG_EPOCHS 5 tests every 5 epochs ([TEST-LOG] lines) and keeps the best test epoch as
+# best_test_model.pth; best_model.pth is selected on validation and tested once ([TEST END]).
+DATASET:
+    NAME: "transparent11"
+    MEAN: [0.485, 0.456, 0.406]
+    STD: [0.229, 0.224, 0.225]
+    WORKERS: 8
+TRAIN:
+    EPOCHS: 300
+    BATCH_SIZE: 32
+    TOTAL_BATCH_SIZE: 32
+    CROP_SIZE: (512, 512)
+    BASE_SIZE: 512
+    BACKBONE_PRETRAINED_PATH: "pretrained/pvt_v2_b1.pth"
+    MODEL_SAVE_DIR: 'workdirs/transcues/variants/trans10kv2_b1_baseline_bs32'
+    AMP: True
+    TEST_LOG_EPOCHS: 5
+TEST:
+    BATCH_SIZE: 1
+    CROP_SIZE: (512, 512)
+    TEST_MODEL_PATH: "workdirs/transcues/variants/trans10kv2_b1_baseline_bs32/best_model.pth"
+
+SOLVER:
+    OPTIMIZER: "adamw"
+    LR: 0.00005
+    ALPHA: 1.0
+    BETA: 0.1
+    GAMMA: 0.1
+MODEL:
+    MODEL_NAME: "PVTV2_MIT_FPT"
+    BACKBONE: "mit_b1"
+    EMB_CHANNELS: 64
+    TRANSCUES:
+        USE_BFE: False
+        USE_RFE: False
+
+AUG:
+    CROP: False
