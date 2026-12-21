@@ -24,7 +24,7 @@ def parse_args():
     parser.add_argument('--test', action='store_true', default=False,
                         help='test model')
     parser.add_argument('--vis', action='store_true', default=False,
-                        help='visualize images')
+                        help='with --test or tools/eval.py: save the predictions of the test split as images')
     # config options
     parser.add_argument('opts', help='See config for all options',
                         default=None, nargs=argparse.REMAINDER)

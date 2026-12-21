@@ -45,11 +45,11 @@ The table compares IoU or mIoU only. The other metrics do not all reach the pape
 
 ### Protocol
 
-- **Trans10K-v2.** Each number is the best test-split mIoU among the epochs tested during training, every 5 epochs (`TRAIN.TEST_LOG_EPOCHS 5`). The epoch is not chosen on the validation split. The training log also reports, as `[TEST END]`, the test score of the epoch with the best validation mIoU. For the released model that score is 2.9 mIoU below the released number.
+- **Trans10K-v2.** The number is the best test-split mIoU among the epochs tested during training, every 5 epochs (`TRAIN.TEST_LOG_EPOCHS 5`). The epoch is not chosen on the validation split. The training log also reports, as `[TEST END]`, the test score of the epoch with the best validation mIoU. For the released model that score is 2.9 mIoU below the released number.
 - **GSD-S, PMD and TROSD** have no validation split. The model is tested after every epoch and the best test epoch is kept.
 - **ADE20K** reports the last epoch, as is standard for that benchmark: single-scale, on the validation split.
 - **Which runs are released.** The Trans10K-v2 model uses `SEED 2`; the others use the default seed.
-  - Trans10K-v2: one run. Two other runs of the same model, with BatchNorm over 8 images instead of 16 (two seeds), scored 80.17 and 80.63. Which run would be released was fixed before its result was known.
+  - Trans10K-v2: one run. Two other runs of the same model, with BatchNorm over 8 images instead of 16 (two seeds), scored 80.17 and 80.63. Which of these standard-depth runs would be released was fixed before its result was known. The depth was not: the standard depth was chosen after models of both depths had been scored on the test split (see B5 backbone depth above).
   - PMD: one run. GSD-S: a first run at lr 1e-4 diverged at epoch 8 and was stopped; the released run uses lr 5e-5.
   - TROSD and ADE20K: several recipes were trained, and the release keeps the one that scored best on the split it is reported on, so these two numbers were selected on their evaluation data. TROSD, best test epoch: lr 1e-4 as in the supplement, 73.10; lr 5e-5, 76.17; lr 2.5e-5, 76.52 (released); lr 1.25e-5, 75.86; a total batch of 32 at lr 5e-5, 76.11; scale-and-crop augmentation at lr 1e-4, stopped at epoch 214 with test scores of 52 to 58. ADE20K, last epoch: 80k iterations at a total batch of 16 and lr 1e-4 (decoder lr x10), 45.34; the PVTv2-Seg recipe below, 47.24 (released).
   - Training is not bit-for-bit reproducible on GPUs, so a rerun will land near the released number rather than exactly on it. The released checkpoints reproduce their numbers exactly.
@@ -71,7 +71,7 @@ conda activate transcues
 pip install torch==2.0.1 torchvision==0.15.2 --index-url https://download.pytorch.org/whl/cu118
 pip install timm==0.5.4 "numpy<2" opencv-python pyyaml pillow scipy six tqdm tabulate thop requests
 # matplotlib for tools/vis_features.py, joblib for tools/eval_gsds.py
-pip install matplotlib joblib
+pip install "numpy<2" matplotlib joblib
 ```
 
 Other versions were not tested.
@@ -80,7 +80,17 @@ Installing the repository with `python setup.py develop` is optional: the script
 
 ## Data and ImageNet weights
 
-Put the datasets in `datasets/` and the [ImageNet checkpoints of the backbones](https://github.com/whai362/PVT#image-classification) in `pretrained/`, under their release names (`pvt_v2_b3.pth` and `pvt_v2_b5.pth` for the released models). Trans10K-v2 is prepared as in [Trans2Seg](https://github.com/xieenze/Trans2Seg#data-preparation), and [Stanford2D3D](http://buildingparser.stanford.edu/dataset.html) is on its project page. The folder layout of every dataset is in [configs/transcues/README.md](./configs/transcues/README.md#setup). Each training log prints `Loaded N/M backbone tensors`; N equals M for the released models. The GSD-S B5 model, whose backbone has 4 stage-2 blocks, also warns that the checkpoint's stage-2 blocks from the fifth on are unused, which is expected.
+Put the datasets in `datasets/`. The released models need these:
+
+- **Trans10K-v2:** [Trans2Seg](https://github.com/xieenze/Trans2Seg#data-preparation) describes the official data, but its Google Drive link no longer worked in December 2026 (it also lists a Baidu link). The released model was trained and scored on a [Hugging Face copy](https://huggingface.co/datasets/rdyzakya/Trans10K-v2); [tools/convert_trans10k.py](./tools/convert_trans10k.py) converts it to the layout used here (the commands are at its top).
+- **GSD-S:** [project page](https://jiaying.link/neurips2022-gsds/).
+- **PMD:** [project page](https://jiaying.link/cvpr2020-pgd/).
+- **TROSD:** [project page](https://provemj.github.io/trosd.github.io).
+- **ADE20K:** [MIT Scene Parsing Benchmark](http://sceneparsing.csail.mit.edu/) (`ADEChallengeData2016`).
+
+The configs for Stanford2D3D use [2D-3D-Semantics](https://github.com/alexsax/2D-3D-Semantics). The folder layout of every dataset is in [configs/transcues/README.md](./configs/transcues/README.md#setup).
+
+Training also needs the [ImageNet checkpoints of the backbones](https://github.com/whai362/PVT#image-classification) in `pretrained/`, under their release names (`pvt_v2_b3.pth` and `pvt_v2_b5.pth` for the released models). Evaluating a released model does not. Each training log prints `Loaded N/M backbone tensors`; N equals M for the released models. The GSD-S B5 model, whose backbone has 4 stage-2 blocks, also warns that the checkpoint's stage-2 blocks from the fifth on are unused, which is expected.
 
 ## Evaluating a released model
 
@@ -92,7 +102,7 @@ python tools/train.py --test --config-file configs/transcues/variants/trans10kv2
     TEST.TEST_MODEL_PATH <path to trans10kv2_b5.pth>
 ```
 
-The `[TEST END]` line gives the score. Flags such as `--test`, `--skip-val`, `--resume` and `--vis` must come before the `KEY VALUE` options, which take up the rest of the command line.
+The `[TEST END]` line gives the score. GSD-S and PMD print two such lines: the released number is the `IoU` of the second, not the `mIoU` of the first. Flags such as `--test`, `--skip-val`, `--resume` and `--vis` must come before the `KEY VALUE` options, which take up the rest of the command line.
 
 | Model | Config (in `configs/transcues/`) | Options | Checkpoint |
 |---|---|---|---|
@@ -102,7 +112,9 @@ The `[TEST END]` line gives the score. Flags such as `--test`, `--skip-val`, `--
 | TROSD Ours-B3 | `trosd_b3.yaml` | `SOLVER.LR 0.000025` | `trosd_b3.pth` |
 | ADE20K Ours-B3 | `variants/ade20k_b3_mmseg.yaml` | `--skip-val` | `ade20k_b3.pth` |
 
-For the binary datasets (GSD-S, PMD), `python tools/eval.py --vis --config-file <config> TEST.TEST_MODEL_PATH <checkpoint>` prints the same metrics and also saves the predicted probability maps in `<MODEL_SAVE_DIR>/vis_test_prob/`. `tools/eval_gsds.py --pred <that folder> --gt <mask folder>` scores them offline. The maps are 8-bit PNGs, so the offline scores can differ slightly from the online ones.
+Scoring needs only the test split on disk (the validation split for ADE20K). `tools/eval.py` takes the same config, options and checkpoint path and prints the same scores. With either script, `--vis` also saves the predictions as images in `<MODEL_SAVE_DIR>/vis_test/` (`vis_val/` for ADE20K).
+
+For the binary datasets (GSD-S, PMD), `--vis` also saves the predicted probability maps in `<MODEL_SAVE_DIR>/vis_test_prob/`, which `python tools/eval_gsds.py --pred <that folder> --gt <mask folder>` scores offline. For PMD, `--gt` can be the whole test folder. The offline scores can differ slightly: the maps are 8-bit PNGs, and they are scored at the size of each mask instead of 512x512.
 
 ## Training
 
@@ -134,6 +146,7 @@ All configs are in `configs/transcues/`. [configs/transcues/README.md](./configs
 ## References
 * [SegmenTron](https://github.com/LikeLy-Journey/SegmenTron)
 * [Trans2Seg](https://github.com/xieenze/Trans2Seg)
+* [Trans4Trans](https://github.com/jamycheung/Trans4Trans)
 * [PVT](https://github.com/whai362/PVT)
 * [mmsegmentation](https://github.com/open-mmlab/mmsegmentation)
 
@@ -143,7 +156,7 @@ Copyright (c) 2026 The Hong Kong University of Science and Technology (HKUST).
 
 The TransCues code and the released model weights are for non-commercial research and educational use only, under the [Creative Commons Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/). Commercial use requires prior written permission from HKUST. The full text is in [LICENSE](LICENSE).
 
-Parts of the code come from other projects and keep their own licenses (Apache License 2.0 or MIT License), among them SegmenTron, Trans2Seg, PVT/PVTv2 and MMSegmentation. [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) lists them with the files concerned and the license texts. The datasets have their own terms of use.
+Parts of the code come from other projects and keep their own licenses (Apache License 2.0 or MIT License), among them SegmenTron, Trans2Seg, Trans4Trans, PVT/PVTv2 and MMSegmentation. [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) lists them with the files concerned and the license texts. The datasets have their own terms of use.
 
 ## Citation
 
@@ -154,6 +167,8 @@ If you use this work, please cite:
   title     = {Power of Boundary and Reflection: Semantic Transparent Object Segmentation using Pyramid Vision Transformer with Transparent Cues},
   author    = {Vu, Tuan-Anh and Nguyen-Truong, Hai and Zheng, Ziqiang and Hua, Binh-Son and Guo, Qing and Tsang, Ivor W. and Yeung, Sai-Kit},
   booktitle = {Proceedings of the IEEE/CVF Winter Conference on Applications of Computer Vision (WACV)},
-  year      = {2026}
+  month     = {March},
+  year      = {2026},
+  pages     = {3360-3369}
 }
 ```

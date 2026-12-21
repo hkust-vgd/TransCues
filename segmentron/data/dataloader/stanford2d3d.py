@@ -29,7 +29,6 @@ class Stanford2d3dSegmentation(SegmentationDataset):
 
     def __init__(self, root='datasets/stanford2d3d', split='test', mode=None, transform=None, **kwargs):
         super(Stanford2d3dSegmentation, self).__init__(root, split, mode, transform, **kwargs)
-        # print("Modeddddddddddddddddddddddddd: ", mode)
         root = os.path.join(self.root, self.BASE_DIR)
         assert os.path.exists(root), "Please put the data in {SEG_ROOT}/datasets/"
         self.images, self.masks = _get_stanford2d3d_pairs(root, self.fold, split)
@@ -77,8 +76,7 @@ class Stanford2d3dSegmentation(SegmentationDataset):
             img = self.transform(img)
 
         mask[mask == 255] = -1
-        # return img, mask, os.path.basename(self.images[index])
-        return img, mask, self.images[index] ##################################### get full path for saving vis
+        return img, mask, self.images[index]  # the full path, for saving visualizations
 
     def __len__(self):
         return len(self.images)
@@ -97,7 +95,6 @@ class Stanford2d3dSegmentation(SegmentationDataset):
 def _get_stanford2d3d_pairs(folder, fold, mode='train'):
     '''image is jpg, label is png'''
     img_paths = []
-    # print("_get_stanford2d3d_pairs: ", mode)
     if mode == 'train':
         area_ids = __FOLD__['{}_{}'.format(fold, mode)]
     elif mode == 'val':

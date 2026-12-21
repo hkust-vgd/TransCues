@@ -1,4 +1,4 @@
-datasets/
+/datasets
 *.o
 *.pyc
 *.so
@@ -6,5 +6,5 @@ datasets/
 *.egg
 build/
 __pycache__/
-pretrained/
-workdirs/
+/pretrained
+/workdirs

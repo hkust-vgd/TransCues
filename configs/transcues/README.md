@@ -5,18 +5,16 @@
 > with the paper" and the model selection described below. This file documents every config in the folder.
 
 The configs in this folder follow the paper and the supplement. Where those leave a choice open, the default and
-its variant configs are listed under "Choices the paper leaves open"; one training run can settle each of them.
-Two defaults go beyond the text: the Sobel gradients are combined by magnitude (`SOBEL_ABS`), and the reflection
-pseudo-GT is eroded with a 5x5 kernel. A few open choices have no variant: the reflective classes of ADE20K and Cityscapes, `EMB_CHANNELS` of the PVTv1 rows, and
-the 480-pixel test protocol, which `TEST.RESIZE 480` selects (see Test resolution).
+its variant configs are listed under "Choices the paper leaves open". Two defaults go beyond the text: the Sobel
+gradients are combined by magnitude (`SOBEL_ABS`), and the reflection pseudo-GT is eroded with a 5x5 kernel. A few
+open choices have no variant: the reflective classes of ADE20K and Cityscapes, `EMB_CHANNELS` of the PVTv1 rows,
+and the 480-pixel test protocol, which `TEST.RESIZE 480` selects (see Test resolution).
 
 ## Setup
 
-**Environment.** The supplement uses PyTorch 1.8.0 with CUDA 11.2 on one RTX 3090. A CUDA 10.2 build of PyTorch
-has no kernels for RTX 30xx/40xx GPUs. Use a CUDA 11.1+ build for a 3090 (the `cudatoolkit=11.1` line of the top-level
-README), or CUDA 11.8+ for an RTX 40xx. The packages listed there include `timm` (tested with 0.5.4), `scipy`
-for the weighted F-measure, `matplotlib` for `tools/vis_features.py` and `joblib` for `tools/eval_gsds.py`.
-`mmcv` is not needed.
+**Environment.** Install the packages listed in the top-level [README](../../README.md#installation), which were
+tested with PyTorch 2.0.1 and CUDA 11.8. The supplement uses PyTorch 1.8.0 with CUDA 11.2 on one RTX 3090. `mmcv`
+is not needed.
 
 **ImageNet checkpoints** go in `pretrained/`, under the names they are released with:
 
@@ -66,9 +64,9 @@ GPUS=2 bash tools/dist_train.sh configs/transcues/trans10kv2_b1.yaml TRAIN.BATCH
 ```
 
 `TRAIN.BATCH_SIZE` is per GPU. Each config also states the total batch it was written for
-(`TRAIN.TOTAL_BATCH_SIZE`), and `tools/train.py` stops if `BATCH_SIZE` x GPUs differs, so that running a one-GPU
-config on several GPUs does not change the batch by accident. To train with another batch, set both, e.g.
-`TRAIN.BATCH_SIZE 6 TRAIN.TOTAL_BATCH_SIZE 6`; `TRAIN.TOTAL_BATCH_SIZE 0` turns the check off.
+(`TRAIN.TOTAL_BATCH_SIZE`), and `tools/train.py` stops if `BATCH_SIZE` x GPUs x `ACCUM_STEPS` differs, so that
+running a one-GPU config on several GPUs does not change the batch by accident. To train with another batch, set
+both, e.g. `TRAIN.BATCH_SIZE 6 TRAIN.TOTAL_BATCH_SIZE 6`; `TRAIN.TOTAL_BATCH_SIZE 0` turns the check off.
 
 Training also stops if a mask holds labels that are neither class ids nor `DATASET.IGNORE_INDEX` (for example
 0/255 masks read as class ids), rather than silently training on them as ignored pixels.
@@ -104,6 +102,8 @@ With several GPUs, validation and test give every image to exactly one GPU, so t
 | Module placement, Table 7 | `ablation/trans10kv2_b1_placement_*.yaml` | 73.54 / 74.12 / 75.11 / 75.44 |
 | Embedding channels, supp. Fig. 6 | `variants/trans10kv2_b1_emb_{128,256,512}.yaml` | 78.85 at 512 |
 | PVTv1 rows with the plain network | `variants/pvtv1/*_pvt_{t,s,m,l}_{plain,plain_lb}.yaml` | as Ours-T/S/M/L |
+| Trans10K-v2 at lr 5e-5 and a larger total batch | `variants/trans10kv2_b{1,2,3}_bs32.yaml`, `variants/trans10kv2_b4_bs24.yaml`, `variants/trans10kv2_b5_bs16.yaml` (the released model), `variants/trans10kv2_b1_baseline_bs32.yaml`, `variants/pvtv1/trans10kv2_pvt_{s,m,l}_bs32.yaml` | as the rows above |
+| TROSD with other recipes | `variants/trosd_b3_bs32.yaml` (total batch 32 at lr 5e-5), `variants/trosd_b3_scalecrop.yaml` (random scale and crop) | as `trosd_b3.yaml` |
 | Inference speed, supp. Fig. 7 | `tools/benchmark_fps.py` | RTX 3090: about 92 / 71 / 60 / 51 FPS for T / S / B1 / B2 |
 | ADE20K / Cityscapes, supp. Table 11 (B3) | `ade20k_b3.yaml`, `cityscapes_b3.yaml` (run with `--skip-val`) | 47.5 / 81.9 mIoU |
 | Other backbones, supp. Fig. 5 | `backbones/trans10kv2_{davit,focalnet}_{t,s,b}.yaml` | read off the figure, see below |
@@ -163,7 +163,7 @@ use 768.
 - Memory grows faster than the pixel count: the stage-1 attention of the decoder grows with its square. Peak
   training memory in fp32 at batch 1 and 768: B1 4.3 GiB, B2 5.6 GiB; B3 and B4 did not fit 8 GiB. Without the
   weights and optimizer state, one image takes about 4.1 GiB (B1) and 5.2 GiB (B2). At 512, B1 peaks at 1.3 GiB.
-- Batch 8 at 768 therefore needs about 8 x 4.1 = 33 GiB for B1, so it cannot have run on one RTX 3090. The configs
+- Batch 8 at 768 therefore needs about 8 x 4.1 = 33 GiB for B1, more than one RTX 3090 has. The configs
   keep a total batch of 8, split as 4 per GPU on 2 GPUs (B1, B2) or 2 per GPU on 4 GPUs (B3, B4).
 
 **Feature maps** (paper Fig. 3, supp. Figs. 9-10). `tools/vis_features.py` draws the figures from a trained model:
@@ -187,7 +187,7 @@ python tools/vis_features.py --config-file configs/transcues/trans10kv2_b1.yaml 
 To measure the bypass instead of drawing it, run `python tools/eval.py --config-file <config> MODEL.TRANSCUES.BYPASS_RFE resize`.
 The RFE stays in the model, so the trained checkpoint still loads.
 - `resize` resizes the RFE input to the RFE's output size and passes it on. In the paper's Fig. 10 both "Before
-  MLP" maps are on the RFE output grid, so this appears to be what the authors did.
+  MLP" maps are on the RFE output grid, which matches this option.
 - `identity` passes the input on at its own resolution (H/4), which is the literal reading of the text.
 
 **Inference speed.** The supplement measures on a GTX 1070 and an RTX 3090 at 512x512, batch 1:
@@ -203,9 +203,8 @@ checkpoint is needed.
 ## Protocol
 
 **Model selection.** Trans10K-v2 selects on its validation split. The other datasets have no validation split, so
-they select on the test split; the log warns about this. Set `DATASET.HOLDOUT_VAL 0.05`
-to select on a fixed 5% of the training images instead. ADE20K and Cityscapes report their last epoch
-(`--skip-val`); their configs' `TEST_MODEL_PATH` is `<MODEL_SAVE_DIR>/<EPOCHS>.pth`.
+they select on the test split; the log warns about this. Set `DATASET.HOLDOUT_VAL 0.05` to select on a fixed 5% of
+the training images instead. ADE20K and Cityscapes report their last epoch (`--skip-val`); their configs' `TEST_MODEL_PATH` is `<MODEL_SAVE_DIR>/<EPOCHS>.pth`.
 
 **Stopping.** The supplement says training "was completed once no further improvements were achieved" but gives
 no epoch count or patience. The configs train for a fixed number of epochs, with a poly schedule that decays to 0
@@ -244,8 +243,8 @@ of these options is set, so both report the same numbers.
 **Batch size.**
 - B1-B4 use batch 8, as stated in the supplement. In fp32, B4 needs about 19-20 GiB; if it runs out of memory on
   24 GiB, use `TRAIN.BATCH_SIZE 6 TRAIN.TOTAL_BATCH_SIZE 6`.
-- B5 needs about 24 GiB at batch 8, so it uses 4, which the supplement suggests for smaller GPUs. `variants/trans10kv2_b5_batch8_amp.yaml` runs batch 8 in mixed
-  precision instead; `TRAIN.AMP True TRAIN.BATCH_SIZE 8 TRAIN.TOTAL_BATCH_SIZE 8` does the same for any B5 config.
+- B5 needs about 24 GiB at batch 8, so it uses 4, which the supplement suggests for smaller GPUs.
+  `variants/trans10kv2_b5_batch8_amp.yaml` runs batch 8 in mixed precision instead; `TRAIN.AMP True TRAIN.BATCH_SIZE 8 TRAIN.TOTAL_BATCH_SIZE 8` does the same for any B5 config.
 
 ## Choices the paper leaves open
 
@@ -274,5 +273,3 @@ the paper's protocol in two versions:
 - `_plain`: cross-entropy only;
 - `_plain_lb`: adds the boundary loss (`SOLVER.LOSS_NAME 'transcues'`); the network has no RFE, so there is no
   reflection loss.
-
-Whichever version reaches the paper's numbers shows how those rows were produced.

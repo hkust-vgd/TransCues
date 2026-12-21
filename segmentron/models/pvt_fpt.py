@@ -39,11 +39,6 @@ class PVT_FPT(SegBaseModel):
         vit_params = cfg.MODEL.TRANS4TRANS
         hid_dim = cfg.MODEL.TRANS4TRANS.hid_dim
 
-        # print(cfg.AUG.CROP, cfg.TRAIN.CROP_SIZE, cfg.TRAIN.CROP_SIZE[1], cfg.TRAIN.BASE_SIZE, cfg.TEST.CROP_SIZE[0], cfg.TEST.CROP_SIZE[1])
-        
-        # assert cfg.AUG.CROP == False and cfg.TRAIN.CROP_SIZE[0] == cfg.TRAIN.CROP_SIZE[1]\
-            #    == cfg.TRAIN.BASE_SIZE == cfg.TEST.CROP_SIZE[0] == cfg.TEST.CROP_SIZE[1]
-
         c4_HxW = (cfg.TRAIN.BASE_SIZE // 32) ** 2
 
         vit_params['decoder_feat_HxW'] = c4_HxW

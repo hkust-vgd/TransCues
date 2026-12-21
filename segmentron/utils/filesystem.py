@@ -19,7 +19,7 @@ def save_checkpoint(model, epoch, optimizer=None, lr_scheduler=None, is_best=Fal
         best_filename = 'best_model.pth'
         best_filename = os.path.join(directory, best_filename)
         torch.save(model_state_dict, best_filename, _use_new_zipfile_serialization=False)
-        logging.info('Best model at {} saved in: {}'.format(epoch, filename))
+        logging.info('Best model at {} saved in: {}'.format(epoch, best_filename))
     else:
         save_state = {
             'epoch': epoch,

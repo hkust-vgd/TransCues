@@ -4,11 +4,9 @@ import numpy as np
 import torch
 
 from PIL import Image
-#from torchsummary import summary
-from thop import profile
 
 __all__ = ['get_color_pallete', 'print_iou', 'set_img_color',
-           'show_prediction', 'show_colorful_images', 'save_colorful_images']
+           'show_prediction', 'show_colorful_images', 'save_colorful_images', 'save_predictions']
 
 
 def print_iou(iu, mean_pixel_acc, class_names=None, show_no_back=False):
@@ -35,7 +33,7 @@ def print_iou(iu, mean_pixel_acc, class_names=None, show_no_back=False):
 
 @torch.no_grad()
 def show_flops_params(model, device, input_shape=[1, 3, 512, 512]):
-    #summary(model, tuple(input_shape[1:]), device=device)
+    from thop import profile  # only needed here
     input = torch.randn(*input_shape).to(torch.device(device))
     flops, params = profile(model, inputs=(input,), verbose=False)
 
@@ -76,6 +74,25 @@ def save_colorful_images(prediction, filename, output_dir, palettes):
     if not os.path.exists(out_dir):
         os.mkdir(out_dir)
     im.save(fn)
+
+
+def save_predictions(output, filenames, dataset, vis_dir, probabilities=False):
+    """Saves the colour-coded predictions of a batch in vis_dir, named after the input images. probabilities=True
+    (the binary benchmarks) also saves the foreground probability as 0-255 PNGs in <vis_dir>_prob, for
+    tools/eval_gsds.py."""
+    os.makedirs(vis_dir, exist_ok=True)
+    pred = output.argmax(1).cpu().numpy()
+    if probabilities:
+        os.makedirs(vis_dir + '_prob', exist_ok=True)
+        prob = torch.softmax(output.float(), dim=1)[:, 1].cpu().numpy()
+    for j, filename in enumerate(filenames):
+        # Stanford2D3D file names repeat across areas, so its loader returns full paths
+        name = os.path.splitext(os.path.basename(filename))[0]
+        if dataset == 'stanford2d3d':
+            name = filename.split('/')[-4] + '_' + name
+        get_color_pallete(pred[j], dataset=dataset).save(os.path.join(vis_dir, name + '.png'))
+        if probabilities:
+            Image.fromarray((prob[j] * 255).round().astype('uint8')).save(os.path.join(vis_dir + '_prob', name + '.png'))
 
 
 def get_color_pallete(npimg, dataset='cityscape'):

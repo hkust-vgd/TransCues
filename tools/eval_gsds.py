@@ -1,14 +1,14 @@
 """Glass/mirror metrics (supp. Sec. 2.3) of saved predictions, e.g. the probability maps that
 `tools/eval.py --vis` writes to <MODEL_SAVE_DIR>/vis_test_prob/.
 
-    python tools/eval_gsds.py --pred workdirs/gsds/.../vis_test_prob --gt datasets/GSD-S/test/masks
+    python tools/eval_gsds.py --pred <MODEL_SAVE_DIR>/vis_test_prob --gt datasets/GSD-S/test/masks
+    python tools/eval_gsds.py --pred <MODEL_SAVE_DIR>/vis_test_prob --gt datasets/PMD/test
 
 Predictions are matched to the masks by file name (<name>.png, <name>_mask.png or <id>_mask.png). A prediction
-is a 0-255 probability map (L mode) or a label map (palette or 1-bit PNGs);
-pass --labels for label maps saved in L mode, where any non-zero value is glass. The mode decides, not the values:
-a probability map of a confident "no glass" prediction can hold only 0s and 1s. Predictions whose size differs
-from the mask are resized to it. tools/train.py and tools/eval.py evaluate at the network resolution
-(TEST.CROP_SIZE), so the two can differ slightly.
+is a 0-255 probability map (L mode) or a label map (palette or 1-bit PNGs); pass --labels for label maps saved in
+L mode, where any non-zero value is glass. The mode decides, not the values: a probability map of a confident "no
+glass" prediction can hold only 0s and 1s. Predictions are resized to the size of the mask, whereas tools/train.py
+and tools/eval.py resize the mask to the network resolution (TEST.CROP_SIZE), so the two can differ slightly.
 """
 import os
 import sys
@@ -22,7 +22,7 @@ import numpy as np
 from joblib import Parallel, delayed
 from PIL import Image
 
-from segmentron.data.dataloader.binary_folder import binary_mask, _match_mask
+from segmentron.data.dataloader.binary_folder import BinaryFolderSegmentation, binary_mask, _match_mask, _IMAGE_EXTS
 from segmentron.utils.binary_metrics import BinaryMetrics
 
 
@@ -47,16 +47,34 @@ def evaluate(pairs, labels=False):
     return metric
 
 
-def main(name='GSD-S'):
-    parser = argparse.ArgumentParser(description='{} metrics of saved predictions'.format(name))
+def find_masks(root):
+    """{name: path} of the masks directly in root and in its mask folders at any depth (PMD keeps one per source)."""
+    masks = {}
+    for dirpath, _, filenames in os.walk(root, followlinks=True):
+        if dirpath != root and os.path.basename(dirpath) not in BinaryFolderSegmentation.MASK_DIRS:
+            continue
+        for f in filenames:
+            stem, ext = os.path.splitext(f)
+            if ext.lower() not in _IMAGE_EXTS:
+                continue
+            if stem in masks:
+                raise ValueError('{} and {} have the same name; score their folders separately'.format(
+                    masks[stem], os.path.join(dirpath, f)))
+            masks[stem] = os.path.join(dirpath, f)
+    return masks
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Glass/mirror metrics of saved predictions')
     parser.add_argument('--pred', type=str, required=True, help='folder of predicted PNGs')
-    parser.add_argument('--gt', type=str, required=True, help='folder of ground-truth masks')
+    parser.add_argument('--gt', type=str, required=True,
+                        help='folder of ground-truth masks, or a test folder whose mask folders are searched')
     parser.add_argument('--labels', action='store_true',
                         help='the L-mode predictions are label maps (non-zero = glass), not 0-255 probabilities')
     parser.add_argument('--workers', type=int, default=16)
     args = parser.parse_args()
 
-    masks = dict((os.path.splitext(f)[0], os.path.join(args.gt, f)) for f in os.listdir(args.gt))
+    masks = find_masks(args.gt)
     pairs, missing = [], []
     for f in sorted(os.listdir(args.pred)):
         stem, ext = os.path.splitext(f)

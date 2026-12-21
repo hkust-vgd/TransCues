@@ -86,8 +86,6 @@ cfg.TRAIN.RESUME_MODEL_PATH = ''
 cfg.TRAIN.SYNC_BATCH_NORM = True
 # not used: tools/train.py saves a checkpoint every epoch
 cfg.TRAIN.SNAPSHOT_EPOCH = 1
-# apex training? (no longer wired up; see TRAIN.AMP)
-cfg.TRAIN.APEX = False
 # mixed precision with torch.cuda.amp (tools/train.py only)
 cfg.TRAIN.AMP = False
 # supp. Sec. 2.2: "the training process was completed once no further improvements were achieved". Stop when the
@@ -125,8 +123,6 @@ cfg.SOLVER.WARMUP.EPOCHS = 0.
 cfg.SOLVER.WARMUP.FACTOR = 1.0 / 3
 # warm up method
 cfg.SOLVER.WARMUP.METHOD = 'linear'
-# whether to use ohem
-cfg.SOLVER.OHEM = False
 # whether to use aux loss
 cfg.SOLVER.AUX = False
 # aux loss weight

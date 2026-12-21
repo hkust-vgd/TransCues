@@ -135,18 +135,6 @@ def _pad_image(img, crop_size):
     # F.pad lists the last dimension (width) first
     img_pad = F.pad(img, (0, padw, 0, padh))
 
-    # TODO clean this code
-    # mean = cfg.DATASET.MEAN
-    # std = cfg.DATASET.STD
-    # pad_values = -np.array(mean) / np.array(std)
-    # img_pad = torch.zeros((b, c, h + padh, w + padw)).to(img.device)
-    # for i in range(c):
-    #     # print(img[:, i, :, :].unsqueeze(1).shape)
-    #     img_pad[:, i, :, :] = torch.squeeze(
-    #         F.pad(img[:, i, :, :].unsqueeze(1), (0, padh, 0, padw),
-    #               'constant', value=pad_values[i]), 1)
-    # assert(img_pad.shape[2] >= crop_size[0] and img_pad.shape[3] >= crop_size[1])
-
     return img_pad
 
 

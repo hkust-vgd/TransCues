@@ -15,12 +15,11 @@ import torch.nn.functional as F
 
 from tabulate import tabulate
 from torchvision import transforms
-from PIL import Image
 from segmentron.data.dataloader import get_segmentation_dataset, get_eval_splits, BINARY_DATASETS
 from segmentron.models.model_zoo import get_segmentation_model
 from segmentron.utils.score import SegmentationMetric
 from segmentron.utils.binary_metrics import BinaryMetrics
-from segmentron.utils.visualize import get_color_pallete
+from segmentron.utils.visualize import save_predictions
 from segmentron.utils.distributed import synchronize, make_data_sampler, make_batch_data_sampler
 from segmentron.config import cfg
 from segmentron.utils.options import parse_args
@@ -72,25 +71,6 @@ class Evaluator(object):
             if isinstance(m[1], nn.BatchNorm2d) or isinstance(m[1], nn.SyncBatchNorm):
                 setattr(m[1], attr, value)
 
-    def save_vis(self, output, filenames):
-        """Saves the colour-coded predictions, and for the binary benchmarks the foreground probability
-        (0-255 PNG, for tools/eval_gsds.py), under TRAIN.MODEL_SAVE_DIR, named after the input images."""
-        vis_dir = os.path.join(cfg.TRAIN.MODEL_SAVE_DIR, 'vis_' + self.split)
-        prob_dir = vis_dir + '_prob'
-        os.makedirs(vis_dir, exist_ok=True)
-        pred = output.argmax(1).cpu().numpy()
-        if self.binary_metric is not None:
-            os.makedirs(prob_dir, exist_ok=True)
-            prob = F.softmax(output.float(), dim=1)[:, 1].cpu().numpy()
-        for j, filename in enumerate(filenames):
-            # Stanford2D3D file names repeat across areas, so its loader returns full paths
-            name = os.path.splitext(os.path.basename(filename))[0]
-            if cfg.DATASET.NAME == 'stanford2d3d':
-                name = filename.split('/')[-4] + '_' + name
-            get_color_pallete(pred[j], dataset=cfg.DATASET.NAME).save(os.path.join(vis_dir, name + '.png'))
-            if self.binary_metric is not None:
-                Image.fromarray((prob[j] * 255).round().astype('uint8')).save(os.path.join(prob_dir, name + '.png'))
-
     def eval(self):
         self.metric.reset()
         if self.binary_metric is not None:
@@ -112,7 +92,9 @@ class Evaluator(object):
                 output = model.evaluate(image)
 
             if self.args.vis:
-                self.save_vis(output, filename)
+                save_predictions(output, filename, cfg.DATASET.NAME,
+                                 os.path.join(cfg.TRAIN.MODEL_SAVE_DIR, 'vis_' + self.split),
+                                 probabilities=self.binary_metric is not None)
 
             self.metric.update(output, target)
             if self.binary_metric is not None:

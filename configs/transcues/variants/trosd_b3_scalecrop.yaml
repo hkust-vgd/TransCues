@@ -1,9 +1,9 @@
-# Improvement (not reproduction) for TransCues-B3 on TROSD: random scale and crop instead of the plain resize.
+# TransCues-B3 on TROSD with random scale and crop instead of the plain resize. Not used by the released model.
 # Baseline: configs/transcues/trosd_b3.yaml (paper target 77.39 mIoU). Only the augmentation changes: after
 # the 512x512 resize and the flip, the short edge is scaled at random to [0.5, 2.0] x BASE_SIZE, padded and
 # cropped to CROP_SIZE (seg_data_base._sync_transform).
 # TROSD has no validation split, so the epoch is selected on 5% of the training images held out
-# (DATASET.HOLDOUT_VAL, fixed seed 0) and the selected model is tested once; never select on test.
+# (DATASET.HOLDOUT_VAL, fixed seed 0) and the selected model is tested once.
 # Settings of supp. Sec. 2.2 otherwise: AdamW, lr 1e-4, eps 1e-8, wd 1e-4, batch 8 on one GPU.
 DATASET:
     NAME: "trosd"

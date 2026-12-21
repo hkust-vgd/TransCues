@@ -14,6 +14,12 @@ SegmenTron - https://github.com/LikeLy-Journey/SegmenTron
   The segmentation framework: most files under segmentron/ and tools/
   (modified).
 
+Trans4Trans - https://github.com/jamycheung/Trans4Trans
+  Copyright 2022 Jiaming Zhang
+  segmentron/models/pvt_fpt.py, segmentron/models/pvtv2_mit_fpt.py (its
+  base), segmentron/data/dataloader/stanford2d3d.py (all modified),
+  colors.npy, name2label.json and semantic_labels.json (unmodified).
+
 Trans2Seg - https://github.com/xieenze/Trans2Seg
   segmentron/data/dataloader/transparent11.py (modified).
 
@@ -32,12 +38,22 @@ MMSegmentation - https://github.com/open-mmlab/mmsegmentation
   averaging and sliding-window evaluation in segmentron/models/segbase.py
   follow MMSegmentation's.
 
+Detectron2 - https://github.com/facebookresearch/detectron2
+  Copyright (c) Facebook, Inc. and its affiliates.
+  segmentron/modules/batch_norm.py, segmentron/solver/lr_scheduler.py,
+  segmentron/utils/env.py and segmentron/utils/registry.py are based on it
+  (through SegmenTron, modified).
+
+2D-3D-Semantics - https://github.com/alexsax/2D-3D-Semantics
+  semantic_labels.json (through Trans4Trans, unmodified).
+
 -----------------------------------------------------------------------
 Projects under the MIT License (texts in Part B)
 -----------------------------------------------------------------------
 
-Lovasz-Softmax - https://github.com/bermanmaxim/LovaszSoftmax
-  segmentron/solver/lovasz_losses.py (through SegmenTron).
+maskrcnn-benchmark - https://github.com/facebookresearch/maskrcnn-benchmark
+  segmentron/utils/distributed.py is based on it (through SegmenTron,
+  modified).
 
 DaViT - https://github.com/dingmyu/davit
   segmentron/models/backbones/davit.py (modified).
@@ -257,33 +273,7 @@ Part B - MIT licenses
 =======================================================================
 
 -----------------------------------------------------------------------
-B.1 Lovasz-Softmax
------------------------------------------------------------------------
-
-MIT License
-
-Copyright (c) 2018 Maxim Berman
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
------------------------------------------------------------------------
-B.2 DaViT
+B.1 DaViT
 -----------------------------------------------------------------------
 
 MIT License
@@ -309,7 +299,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 -----------------------------------------------------------------------
-B.3 FocalNet
+B.2 FocalNet
 -----------------------------------------------------------------------
 
 MIT License
@@ -333,3 +323,29 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE
+
+-----------------------------------------------------------------------
+B.3 maskrcnn-benchmark
+-----------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2018 Facebook
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

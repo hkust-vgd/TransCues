@@ -31,14 +31,9 @@ from segmentron.utils.filesystem import save_checkpoint
 from segmentron.utils.options import parse_args
 from segmentron.utils.default_setup import default_setup
 from segmentron.utils.env import seed_all_rng
-from segmentron.utils.visualize import show_flops_params, get_color_pallete
+from segmentron.utils.visualize import show_flops_params, save_predictions
 from segmentron.config import cfg
 from tabulate import tabulate
-from PIL import Image
-# try:
-#     import apex
-# except:
-#     print('apex is not installed')
 
 def full_res_test():
     """Whether validation and test go through SegBaseModel.evaluate, as tools/eval.py always does: for the test
@@ -51,19 +46,7 @@ def full_res_test():
 class Trainer(object):
     def __init__(self, args):
         self.args = args
-        self.accum_steps = int(cfg.TRAIN.ACCUM_STEPS)
-        if self.accum_steps < 1:
-            raise ValueError('TRAIN.ACCUM_STEPS must be >= 1, got {}'.format(cfg.TRAIN.ACCUM_STEPS))
-        total_batch = cfg.TRAIN.BATCH_SIZE * args.num_gpus * self.accum_steps
-        if cfg.TRAIN.TOTAL_BATCH_SIZE and total_batch != cfg.TRAIN.TOTAL_BATCH_SIZE:
-            raise ValueError('This config is for a total batch of {} and this run has {} ({} per GPU x {} GPUs x {} '
-                             'accumulation steps). Set TRAIN.BATCH_SIZE (or TRAIN.ACCUM_STEPS) so that BATCH_SIZE x '
-                             'GPUs x ACCUM_STEPS = {}, or set TRAIN.TOTAL_BATCH_SIZE {} to train with this '
-                             'batch'.format(cfg.TRAIN.TOTAL_BATCH_SIZE, total_batch, cfg.TRAIN.BATCH_SIZE,
-                                            args.num_gpus, self.accum_steps, cfg.TRAIN.TOTAL_BATCH_SIZE, total_batch))
         self.device = torch.device(args.device)
-        self.use_amp = cfg.TRAIN.AMP and self.device.type == 'cuda'
-        self.scaler = torch.cuda.amp.GradScaler(enabled=self.use_amp)
 
         # image transform
         input_transform = transforms.Compose([
@@ -79,9 +62,36 @@ class Trainer(object):
                        'base_size': cfg.TRAIN.BASE_SIZE,
                        'crop_size': cfg.TEST.CROP_SIZE}
 
+        val_split, self.test_split = get_eval_splits(cfg.DATASET.NAME)
+        test_dataset = get_segmentation_dataset(cfg.DATASET.NAME, split=self.test_split, mode='testval', **data_kwargs_testval)
+        self.test_loader = self.eval_loader(test_dataset)
+        self.num_class = test_dataset.num_class
+        self.classes = test_dataset.classes
+        # binary glass/mirror benchmarks report and select on the per-image IoU of supp. Eq. 1
+        self.binary = cfg.DATASET.NAME in BINARY_DATASETS
+        # evaluation metrics
+        self.metric = SegmentationMetric(self.num_class, args.distributed)
+
+        if args.test:
+            # --test needs only the test split and the weights, not the training data, batch size or optimizer
+            self.model = get_segmentation_model().to(self.device)
+            self.wrap_distributed()
+            return
+
+        self.accum_steps = int(cfg.TRAIN.ACCUM_STEPS)
+        if self.accum_steps < 1:
+            raise ValueError('TRAIN.ACCUM_STEPS must be >= 1, got {}'.format(cfg.TRAIN.ACCUM_STEPS))
+        total_batch = cfg.TRAIN.BATCH_SIZE * args.num_gpus * self.accum_steps
+        if cfg.TRAIN.TOTAL_BATCH_SIZE and total_batch != cfg.TRAIN.TOTAL_BATCH_SIZE:
+            raise ValueError('This config is for a total batch of {} and this run has {} ({} per GPU x {} GPUs x {} '
+                             'accumulation steps). Set TRAIN.BATCH_SIZE (or TRAIN.ACCUM_STEPS) so that BATCH_SIZE x '
+                             'GPUs x ACCUM_STEPS = {}, or set TRAIN.TOTAL_BATCH_SIZE {} to train with this '
+                             'batch'.format(cfg.TRAIN.TOTAL_BATCH_SIZE, total_batch, cfg.TRAIN.BATCH_SIZE,
+                                            args.num_gpus, self.accum_steps, cfg.TRAIN.TOTAL_BATCH_SIZE, total_batch))
+        self.use_amp = cfg.TRAIN.AMP and self.device.type == 'cuda'
+        self.scaler = torch.cuda.amp.GradScaler(enabled=self.use_amp)
+
         train_dataset = get_segmentation_dataset(cfg.DATASET.NAME, split='train', mode='train', **data_kwargs)
-        val_split, test_split = get_eval_splits(cfg.DATASET.NAME)
-        test_dataset = get_segmentation_dataset(cfg.DATASET.NAME, split=test_split, mode='testval', **data_kwargs_testval)
         if val_split is not None:
             val_dataset = get_segmentation_dataset(cfg.DATASET.NAME, split=val_split, mode='testval', **data_kwargs_testval)
         elif cfg.DATASET.HOLDOUT_VAL > 0:
@@ -95,16 +105,11 @@ class Trainer(object):
         else:
             val_dataset = test_dataset
             if args.skip_val:
-                logging.info('--skip-val: the model of the last epoch is tested on the {} split'.format(test_split))
+                logging.info('--skip-val: the model of the last epoch is tested on the {} split'.format(self.test_split))
             else:
                 logging.warning('{} has no validation split, so the best epoch is selected on the test split; '
                                 'set DATASET.HOLDOUT_VAL to hold out training images '
                                 'instead, or test the last epoch with --skip-val'.format(cfg.DATASET.NAME))
-
-        self.num_class = test_dataset.num_class
-        self.classes = test_dataset.classes
-        # binary glass/mirror benchmarks report and select on the per-image IoU of supp. Eq. 1
-        self.binary = cfg.DATASET.NAME in BINARY_DATASETS
 
         # optimizer steps of one pass of the train sampler, which pads the images to a multiple of the number of
         # GPUs; with gradient accumulation a step takes ACCUM_STEPS batches
@@ -119,20 +124,7 @@ class Trainer(object):
                 total_batch, cfg.TRAIN.BATCH_SIZE, args.num_gpus, self.iters_per_epoch))
         self.train_dataset = train_dataset
 
-        val_sampler = make_data_sampler(val_dataset, False, args.distributed)
-        val_batch_sampler = make_batch_data_sampler(val_sampler, cfg.TEST.BATCH_SIZE, drop_last=False)
-
-        test_sampler = make_data_sampler(test_dataset, False, args.distributed)
-        test_batch_sampler = make_batch_data_sampler(test_sampler, cfg.TEST.BATCH_SIZE, drop_last=False)
-
-        self.val_loader = data.DataLoader(dataset=val_dataset,
-                                          batch_sampler=val_batch_sampler,
-                                          num_workers=cfg.DATASET.WORKERS,
-                                          pin_memory=True)
-        self.test_loader = data.DataLoader(dataset=test_dataset,
-                                          batch_sampler=test_batch_sampler,
-                                          num_workers=cfg.DATASET.WORKERS,
-                                          pin_memory=True)
+        self.val_loader = self.eval_loader(val_dataset)
 
         # create network
         self.model = get_segmentation_model().to(self.device)
@@ -151,15 +143,10 @@ class Trainer(object):
         else:
             logging.info('Not use SyncBatchNorm!')
         # create criterion
-        self.criterion = get_segmentation_loss(cfg.MODEL.MODEL_NAME, use_ohem=cfg.SOLVER.OHEM,
-                                               aux=cfg.SOLVER.AUX, aux_weight=cfg.SOLVER.AUX_WEIGHT,
+        self.criterion = get_segmentation_loss(cfg.MODEL.MODEL_NAME, aux=cfg.SOLVER.AUX, aux_weight=cfg.SOLVER.AUX_WEIGHT,
                                                ignore_index=cfg.DATASET.IGNORE_INDEX).to(self.device)
         # optimizer, for model just includes encoder, decoder(head and auxlayer).
         self.optimizer = get_optimizer(self.model)
-        # apex
-        # if self.use_fp16:
-        #     self.model, self.optimizer = apex.amp.initialize(self.model.cuda(), self.optimizer, opt_level="O1")
-        #     logging.info('**** Initializing mixed precision done. ****')
 
         # lr scheduling
         self.lr_scheduler = get_scheduler(self.optimizer, max_iters=self.max_iters, iters_per_epoch=self.iters_per_epoch)
@@ -220,16 +207,21 @@ class Trainer(object):
                                             num_workers=cfg.DATASET.WORKERS,
                                             pin_memory=True)
 
-        if args.distributed:
+        self.wrap_distributed()
+
+    def eval_loader(self, dataset):
+        sampler = make_data_sampler(dataset, False, self.args.distributed)
+        return data.DataLoader(dataset=dataset,
+                               batch_sampler=make_batch_data_sampler(sampler, cfg.TEST.BATCH_SIZE, drop_last=False),
+                               num_workers=cfg.DATASET.WORKERS,
+                               pin_memory=True)
+
+    def wrap_distributed(self):
+        if self.args.distributed:
             self.model = nn.parallel.DistributedDataParallel(self.model,
-                                                             device_ids=[args.local_rank],
-                                                             output_device=args.local_rank,
+                                                             device_ids=[self.args.local_rank],
+                                                             output_device=self.args.local_rank,
                                                              find_unused_parameters=True)
-        # evaluation metrics
-        self.metric = SegmentationMetric(self.num_class, args.distributed)
-
-        self.cur_test_mIoU = 0.
-
 
     def train(self):
         self.save_to_disk = get_rank() == 0
@@ -438,30 +430,9 @@ class Trainer(object):
                     output = model(image)[0]
 
             if vis:
-                save_gt = False
-                if save_gt:
-                    test_path = 'datasets/transparent/Trans10K_cls12/test/images'
-                    save_path = 'workdirs/trans10kv2/gt_img'
-                    if not os.path.exists(save_path):
-                        os.makedirs(save_path)
-                    gt_img = Image.open(os.path.join(test_path, filename[0])).resize((512,512))
-                    gt_img.save(os.path.join(save_path, str(i) + '.png'))
-
-                    gt_mask = target[0].data.cpu().numpy()
-                    vis_gt = get_color_pallete(gt_mask, dataset='trans10kv2')
-                    save_path = 'workdirs/trans10kv2/gt_mask'
-                    if not os.path.exists(save_path):
-                        os.makedirs(save_path)
-                    vis_gt.save(os.path.join(save_path, str(i) + '.png'))
-                else:
-                    vis_pred = output[0].permute(1,2,0).argmax(-1).data.cpu().numpy()
-                    vis_pred = get_color_pallete(vis_pred, dataset='trans10kv2')
-                    save_path = os.path.join(cfg.TRAIN.MODEL_SAVE_DIR, 'vis')
-                    if not os.path.exists(save_path):
-                        os.makedirs(save_path)
-                    vis_pred.save(os.path.join(save_path, str(i)+'.png'))
-                print("[VIS TEST] Sample: {:d}".format(i+1))
-                continue
+                save_predictions(output, filename, cfg.DATASET.NAME,
+                                 os.path.join(cfg.TRAIN.MODEL_SAVE_DIR, 'vis_' + self.test_split),
+                                 probabilities=self.binary)
 
             self.metric.update(output, target)
             if binary_metric is not None:
@@ -490,7 +461,6 @@ class Trainer(object):
                          'MAE: {:.3f}, BER: {:.2f}; alternative definitions: MAE {:.3f}, f1 {:.3f}'.format(
                              result['count'], result['iou'] * 100, result['fbw'], result['fbw_beta1'],
                              result['max_fb'], result['mae'], result['ber'], result['mae_legacy'], result['fb_legacy']))
-        self.cur_test_mIoU = mIoU
 
 
 if __name__ == '__main__':
