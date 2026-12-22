@@ -83,8 +83,8 @@ Installing the repository with `python setup.py develop` is optional: the script
 Put the datasets in `datasets/`. The released models need these:
 
 - **Trans10K-v2:** [Trans2Seg](https://github.com/xieenze/Trans2Seg#data-preparation) describes the official data, but its Google Drive link no longer worked in December 2026 (it also lists a Baidu link). The released model was trained and scored on a [Hugging Face copy](https://huggingface.co/datasets/rdyzakya/Trans10K-v2); [tools/convert_trans10k.py](./tools/convert_trans10k.py) converts it to the layout used here (the commands are at its top).
-- **GSD-S:** [project page](https://jiaying.link/neurips2022-gsds/).
-- **PMD:** [project page](https://jiaying.link/cvpr2020-pgd/).
+- **GSD-S:** [project page](https://jiaying.link/neurips2022-gsds/). The released model was trained and scored on a [Hugging Face copy](https://huggingface.co/datasets/garrying/GSD-S).
+- **PMD:** [project page](https://jiaying.link/cvpr2020-pgd/). The released model was trained and scored on a [Hugging Face copy](https://huggingface.co/datasets/garrying/PMD).
 - **TROSD:** [project page](https://provemj.github.io/trosd.github.io).
 - **ADE20K:** [MIT Scene Parsing Benchmark](http://sceneparsing.csail.mit.edu/) (`ADEChallengeData2016`).
 
